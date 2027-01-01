@@ -137,7 +137,7 @@ class ApiTests(TestCase):
     def test_sin_credencial_responde_502_sin_llamar(self):
         status, body = api.dataforseo_request(None, api.RequestIn(path=PATH, tasks=PARAMS))
         self.assertEqual(status, 502)
-        self.assertIn("DATAFORSEO_LOGIN", body["detail"])
+        self.assertIn("credencial", body["detail"])
 
     def test_cache_y_gasto(self):
         services.fetch(PATH, PARAMS, "u:p", caller=FakeCaller(ok()))
@@ -150,3 +150,42 @@ class ApiTests(TestCase):
         budget = api.get_dataforseo_budget(None)
         self.assertEqual((budget["paid_calls"], budget["cache_hits"]), (1, 0))
         self.assertAlmostEqual(budget["spent_usd"], 0.05)
+
+
+class AdminConfigTests(TestCase):
+    def test_la_configuracion_del_admin_manda(self):
+        from dataforseo_cache import conf
+        from dataforseo_cache.models import DataForSEOConfig, TtlRule
+
+        config = DataForSEOConfig(login="api@example.com", monthly_cap_usd=Decimal("3.50"))
+        config.set_password("secreto")
+        config.save()
+        self.assertNotIn("secreto", DataForSEOConfig.objects.get().password_encrypted)
+        self.assertEqual(conf.credential(), "api@example.com:secreto")
+        self.assertEqual(conf.monthly_cap(), Decimal("3.50"))
+        TtlRule.objects.create(path_prefix="/v3/serp", ttl_days=3)
+        self.assertEqual(client.ttl_for("/v3/serp/google/organic/live/advanced", conf.ttls()), 3 * 24 * 3600)
+
+    def test_formulario_no_muestra_ni_borra_la_contrasena(self):
+        from dataforseo_cache.admin import DataForSEOConfigForm
+        from dataforseo_cache.models import DataForSEOConfig
+
+        form = DataForSEOConfigForm(
+            data={"login": "a@b.com", "password": "uno", "monthly_cap_usd": "10", "sync_enabled": "on"}
+        )
+        self.assertTrue(form.is_valid(), form.errors)
+        config = form.save()
+        self.assertNotIn("uno", str(form.fields["password"].widget.render("password", "uno")))
+        form = DataForSEOConfigForm(
+            instance=config, data={"login": "a@b.com", "password": "", "monthly_cap_usd": "10", "sync_enabled": "on"}
+        )
+        self.assertTrue(form.is_valid(), form.errors)
+        form.save()
+        self.assertEqual(DataForSEOConfig.objects.get().reveal_password(), "uno")
+
+    def test_sincronizacion_apagada(self):
+        from dataforseo_cache.models import DataForSEOConfig
+
+        DataForSEOConfig.objects.create(sync_enabled=False)
+        WatchedRequest.objects.create(name="ranked", path=PATH, params=PARAMS)
+        self.assertEqual(services.sync_all("u:p", caller=FakeCaller()), {})

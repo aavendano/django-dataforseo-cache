@@ -19,7 +19,7 @@ proyecto Django: cada instalación tiene su base, su credencial y su tope.
 | `/v3/serp/` | 1 día | Una foto de posiciones por día |
 | `/v3/ai_optimization/`, `/v3/on_page/` | 30 días | Medición mensual |
 
-  Se cambian con el ajuste `DATAFORSEO_TTLS` (`{"/v3/serp/": 86400}`, en segundos).
+  Se cambian en el admin (Vigencias por ruta).
 - **Historia**: las respuestas viejas no se borran; cada consulta pagada deja
   una fila nueva.
 - **Peticiones vigiladas** (`WatchedRequest`, en el admin): las consultas fijas
@@ -40,13 +40,20 @@ proyecto Django: cada instalación tiene su base, su credencial y su tope.
 1. Añade la dependencia (`django-dataforseo-cache`) y `dataforseo_cache` a
    `INSTALLED_APPS`.
 2. `python manage.py migrate`.
-3. Variables de entorno:
+3. En el admin de Django, **DataForSEO (caché) > Configuración**: usuario y
+   contraseña de la API (la contraseña se guarda cifrada y no se vuelve a
+   mostrar), tope mensual, rutas permitidas para agentes y si la
+   sincronización diaria está activa. En **Vigencias por ruta** se cambia la
+   vigencia de cada tipo de dato, y en **Peticiones vigiladas** las consultas
+   que se renuevan cada día.
 
-| Variable | Por defecto | Qué hace |
-|---|---|---|
-| `DATAFORSEO_LOGIN` | — | Usuario de la API |
-| `DATAFORSEO_PASSWORD` | — | Contraseña de la API |
-| `DATAFORSEO_MONTHLY_CAP_USD` | `10` | Tope de gasto por mes |
+   El entorno solo sirve de arranque o respaldo cuando el admin está vacío:
+
+| Variable | Qué hace |
+|---|---|
+| `DATAFORSEO_LOGIN`, `DATAFORSEO_PASSWORD` | Credencial si el admin no tiene una |
+| `DATAFORSEO_MONTHLY_CAP_USD` | Tope si no hay configuración (10 por defecto) |
+| `DATAFORSEO_CACHE_KEY` | Clave Fernet que cifra la contraseña; si falta, se deriva de `SECRET_KEY` (cambiar `SECRET_KEY` obliga a escribir la contraseña otra vez) |
 
 4. Opcional, para agentes: monta el router en tu `NinjaAPI`
    (`api.add_router("/dataforseo/", router)`); usa la autenticación del anfitrión.
@@ -64,4 +71,4 @@ autenticación del proyecto anfitrión.
 
 ## Dependencias
 
-Solo Django. La API necesita `django-ninja` (extra `api`).
+Django y `cryptography`. La API necesita `django-ninja` (extra `api`).

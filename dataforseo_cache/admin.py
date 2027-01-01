@@ -1,6 +1,53 @@
+from django import forms
 from django.contrib import admin
 
-from .models import CachedResponse, MonthlySpend, WatchedRequest
+from .models import CachedResponse, DataForSEOConfig, MonthlySpend, TtlRule, WatchedRequest
+
+
+class DataForSEOConfigForm(forms.ModelForm):
+    password = forms.CharField(
+        label="Contraseña de la API",
+        required=False,
+        strip=False,
+        widget=forms.PasswordInput(render_value=False),
+        help_text="Se guarda cifrada y no se vuelve a mostrar. Déjala vacía para conservar la actual.",
+    )
+    clear_password = forms.BooleanField(label="Borrar la contraseña guardada", required=False)
+
+    class Meta:
+        model = DataForSEOConfig
+        fields = ("login", "monthly_cap_usd", "allowed_prefixes", "sync_enabled")
+
+    def save(self, commit=True):
+        config = super().save(commit=False)
+        if self.cleaned_data.get("clear_password"):
+            config.set_password("")
+        elif self.cleaned_data.get("password"):
+            config.set_password(self.cleaned_data["password"])
+        if commit:
+            config.save()
+        return config
+
+
+@admin.register(DataForSEOConfig)
+class DataForSEOConfigAdmin(admin.ModelAdmin):
+    form = DataForSEOConfigForm
+    list_display = ("__str__", "login", "has_password", "monthly_cap_usd", "sync_enabled", "updated_at")
+    readonly_fields = ("updated_at",)
+    fields = ("login", "password", "clear_password", "monthly_cap_usd", "allowed_prefixes", "sync_enabled", "updated_at")
+
+    @admin.display(boolean=True, description="contraseña guardada")
+    def has_password(self, obj):
+        return obj.has_password
+
+    def has_add_permission(self, request):
+        return not DataForSEOConfig.objects.exists()
+
+
+@admin.register(TtlRule)
+class TtlRuleAdmin(admin.ModelAdmin):
+    list_display = ("path_prefix", "ttl_days", "notes")
+    search_fields = ("path_prefix", "notes")
 
 
 @admin.register(CachedResponse)

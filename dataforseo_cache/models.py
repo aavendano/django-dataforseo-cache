@@ -83,3 +83,62 @@ class MonthlySpend(models.Model):
 
     def __str__(self):
         return f"{self.month:%Y-%m}: {self.spent_usd} USD"
+
+
+class DataForSEOConfig(models.Model):
+    """Configuración de la instalación, editable en el admin. Una sola fila."""
+
+    login = models.CharField("usuario de la API", max_length=255, blank=True)
+    password_encrypted = models.TextField("contraseña (cifrada)", blank=True, editable=False)
+    monthly_cap_usd = models.DecimalField("tope mensual (USD)", max_digits=8, decimal_places=2, default=10)
+    allowed_prefixes = models.TextField(
+        "rutas permitidas para agentes",
+        blank=True,
+        help_text="Una por línea, por ejemplo /v3/dataforseo_labs/. Vacío: las de la app.",
+    )
+    sync_enabled = models.BooleanField(
+        "sincronización diaria activa", default=True,
+        help_text="Si está apagada, sync_dataforseo no consulta nada.",
+    )
+    updated_at = models.DateTimeField("actualizado", auto_now=True)
+
+    class Meta:
+        verbose_name = "configuración"
+        verbose_name_plural = "configuración"
+
+    def __str__(self):
+        return "Configuración de DataForSEO"
+
+    @property
+    def has_password(self):
+        return bool(self.password_encrypted)
+
+    def set_password(self, value: str) -> None:
+        from . import crypto
+
+        self.password_encrypted = crypto.encrypt(value) if value else ""
+
+    def reveal_password(self) -> str:
+        from . import crypto
+
+        return crypto.decrypt(self.password_encrypted) if self.password_encrypted else ""
+
+    @classmethod
+    def current(cls):
+        return cls.objects.order_by("pk").first()
+
+
+class TtlRule(models.Model):
+    """Vigencia de las respuestas por prefijo de ruta; reemplaza la de la app."""
+
+    path_prefix = models.CharField("prefijo de ruta", max_length=255, unique=True, help_text="Por ejemplo /v3/serp/")
+    ttl_days = models.PositiveIntegerField("vigencia (días)")
+    notes = models.CharField("notas", max_length=255, blank=True)
+
+    class Meta:
+        ordering = ["path_prefix"]
+        verbose_name = "vigencia por ruta"
+        verbose_name_plural = "vigencias por ruta"
+
+    def __str__(self):
+        return f"{self.path_prefix}: {self.ttl_days} días"

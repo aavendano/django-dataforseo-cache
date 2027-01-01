@@ -164,6 +164,8 @@ def sync_all(credential=conf.credential, now=None, caller=None, dry_run=False) -
     """La sincronización diaria. Se detiene al llegar al tope del mes."""
     now = now or timezone.now()
     summary = {}
+    if not conf.sync_enabled():
+        return summary
     for watched in WatchedRequest.objects.filter(active=True):
         if dry_run:
             due = watched.pending_task_id or cached(watched.path, watched.params, now) is None

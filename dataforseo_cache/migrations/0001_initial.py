@@ -81,4 +81,44 @@ class Migration(migrations.Migration):
                 "ordering": ["name"],
             },
         ),
+        migrations.CreateModel(
+            name="DataForSEOConfig",
+            fields=[
+                ("id", models.BigAutoField(auto_created=True, primary_key=True, serialize=False, verbose_name="ID")),
+                ("login", models.CharField(blank=True, max_length=255, verbose_name="usuario de la API")),
+                ("password_encrypted", models.TextField(blank=True, editable=False, verbose_name="contraseña (cifrada)")),
+                ("monthly_cap_usd", models.DecimalField(decimal_places=2, default=10, max_digits=8, verbose_name="tope mensual (USD)")),
+                (
+                    "allowed_prefixes",
+                    models.TextField(
+                        blank=True,
+                        help_text="Una por línea, por ejemplo /v3/dataforseo_labs/. Vacío: las de la app.",
+                        verbose_name="rutas permitidas para agentes",
+                    ),
+                ),
+                (
+                    "sync_enabled",
+                    models.BooleanField(
+                        default=True,
+                        help_text="Si está apagada, sync_dataforseo no consulta nada.",
+                        verbose_name="sincronización diaria activa",
+                    ),
+                ),
+                ("updated_at", models.DateTimeField(auto_now=True, verbose_name="actualizado")),
+            ],
+            options={"verbose_name": "configuración", "verbose_name_plural": "configuración"},
+        ),
+        migrations.CreateModel(
+            name="TtlRule",
+            fields=[
+                ("id", models.BigAutoField(auto_created=True, primary_key=True, serialize=False, verbose_name="ID")),
+                (
+                    "path_prefix",
+                    models.CharField(help_text="Por ejemplo /v3/serp/", max_length=255, unique=True, verbose_name="prefijo de ruta"),
+                ),
+                ("ttl_days", models.PositiveIntegerField(verbose_name="vigencia (días)")),
+                ("notes", models.CharField(blank=True, max_length=255, verbose_name="notas")),
+            ],
+            options={"verbose_name": "vigencia por ruta", "verbose_name_plural": "vigencias por ruta", "ordering": ["path_prefix"]},
+        ),
     ]

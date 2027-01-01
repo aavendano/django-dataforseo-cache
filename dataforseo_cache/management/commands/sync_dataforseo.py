@@ -22,6 +22,9 @@ class Command(BaseCommand):
 
     def handle(self, *args, **options):
         dry_run = options["dry_run"]
+        if not conf.sync_enabled():
+            self.stdout.write("La sincronización está apagada en la configuración del admin.")
+            return
         credential = None if dry_run else self._credential()
         summary = services.sync_all(credential, dry_run=dry_run)
         for name, outcome in summary.items():
