@@ -18,7 +18,7 @@ CAPABILITIES = [
         ),
         "response_schema": "CachedResponseOut",
         "next_tools": ("list_dataforseo_cache", "get_dataforseo_budget"),
-        "prerequisites": ("DATAFORSEO_LOGIN and DATAFORSEO_PASSWORD set",),
+        "prerequisites": ("DataForSEO credential saved in the Django admin (DataForSEO cache > Configuration)",),
     },
     {
         "operation_id": "list_dataforseo_cache",
