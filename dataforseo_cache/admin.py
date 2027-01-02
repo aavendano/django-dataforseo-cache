@@ -1,5 +1,8 @@
 from django import forms
 from django.contrib import admin, messages
+from django.shortcuts import redirect
+from django.template.response import TemplateResponse
+from django.urls import path
 
 from .models import CachedResponse, DataForSEOConfig, MonthlySpend, TtlRule, WatchedRequest
 
@@ -85,12 +88,82 @@ class CachedResponseAdmin(admin.ModelAdmin):
         return False
 
 
+class ImportKeywordsForm(forms.Form):
+    csv_file = forms.FileField(
+        label="CSV de keywords",
+        help_text="Columnas keyword, country (o location_code) y language; target_url y group son opcionales.",
+    )
+    prefix = forms.CharField(label="Prefijo del nombre", initial="serp", max_length=40)
+    ttl_days = forms.IntegerField(label="Renovar cada (días)", initial=14, min_value=1)
+    depth = forms.IntegerField(label="Resultados por búsqueda", initial=100, min_value=10, max_value=700)
+    deactivate_missing = forms.BooleanField(
+        label="Desactivar las que ya no estén en el CSV", required=False,
+    )
+    dry_run = forms.BooleanField(
+        label="Solo revisar", required=False, initial=True,
+        help_text="Muestra qué cambiaría y el costo estimado sin guardar nada.",
+    )
+
+
 @admin.register(WatchedRequest)
 class WatchedRequestAdmin(admin.ModelAdmin):
     list_display = ("name", "path", "active", "ttl_days", "last_synced_at", "pending_task_id", "last_error")
     list_filter = ("active", "path")
     search_fields = ("name", "path", "notes")
     readonly_fields = ("pending_task_id", "pending_since", "pending_cost_usd", "last_synced_at", "last_error")
+    change_list_template = "admin/dataforseo_cache/watchedrequest/change_list.html"
+    actions = ["activate", "deactivate"]
+
+    def get_urls(self):
+        extra = [
+            path(
+                "import-keywords/",
+                self.admin_site.admin_view(self.import_keywords_view),
+                name="dataforseo_cache_watchedrequest_import_keywords",
+            )
+        ]
+        return extra + super().get_urls()
+
+    def import_keywords_view(self, request):
+        from . import keywords
+
+        if not self.has_add_permission(request):
+            self.message_user(request, "No tienes permiso para crear peticiones vigiladas.", messages.ERROR)
+            return redirect("admin:dataforseo_cache_watchedrequest_changelist")
+        result = None
+        form = ImportKeywordsForm(request.POST or None, request.FILES or None)
+        if request.method == "POST" and form.is_valid():
+            data = form.cleaned_data
+            try:
+                text = data["csv_file"].read().decode("utf-8-sig")
+                result = keywords.import_keywords(
+                    text, prefix=data["prefix"], ttl_days=data["ttl_days"], depth=data["depth"],
+                    deactivate_missing=data["deactivate_missing"], dry_run=data["dry_run"],
+                )
+            except UnicodeDecodeError:
+                form.add_error("csv_file", "El archivo debe estar en UTF-8.")
+            except keywords.ImportErrorList as exc:
+                form.add_error("csv_file", str(exc))
+            else:
+                if not data["dry_run"]:
+                    self.message_user(request, result.summary(), messages.SUCCESS)
+                    return redirect("admin:dataforseo_cache_watchedrequest_changelist")
+        context = {
+            **self.admin_site.each_context(request),
+            "opts": self.model._meta,
+            "title": "Importar keywords de seguimiento",
+            "form": form,
+            "result": result,
+        }
+        return TemplateResponse(request, "admin/dataforseo_cache/watchedrequest/import_keywords.html", context)
+
+    @admin.action(description="Activar")
+    def activate(self, request, queryset):
+        self.message_user(request, f"{queryset.update(active=True)} activadas.", messages.SUCCESS)
+
+    @admin.action(description="Desactivar")
+    def deactivate(self, request, queryset):
+        self.message_user(request, f"{queryset.update(active=False)} desactivadas.", messages.SUCCESS)
 
 
 @admin.register(MonthlySpend)
