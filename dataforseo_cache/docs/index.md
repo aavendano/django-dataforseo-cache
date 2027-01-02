@@ -26,6 +26,16 @@ proyecto Django: cada instalación tiene su base, su credencial y su tope.
   que la sincronización diaria mantiene al día, como las listas cerradas de
   keywords. Con `get_path` usan la cola estándar, más barata (SERP: 0,0006 USD
   por tarea frente a 0,002 en Live) y se recogen en la corrida siguiente.
+- **Importar keywords de seguimiento** (CSV con `keyword`, `country` o
+  `location_code`, `language`, y opcionales `target_url` y `group`): cada fila
+  se vuelve una petición vigilada de posiciones en Google Organic, cola
+  estándar, `depth` 100, renovada cada 14 días por defecto. Se carga desde el
+  admin (**Peticiones vigiladas > Importar keywords (CSV)**, con **Solo
+  revisar** para ver cambios y costo antes de guardar) o con
+  `python manage.py import_keywords keywords.csv [--dry-run] [--ttl-days 14]
+  [--depth 100] [--deactivate-missing]`. La carga no llama a la API. Costo:
+  0,0006 USD por página de 10 resultados; 300 keywords con `depth` 100 cuestan
+  hasta 1,80 USD por vuelta.
 - **Tope mensual** (`MonthlySpend`): nada se paga cuando el gasto del mes llega
   a `DATAFORSEO_MONTHLY_CAP_USD`.
 - **Sincronización diaria**, desde el admin:

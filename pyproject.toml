@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "django-dataforseo-cache"
-version = "0.2.0"
+version = "0.3.0"
 description = "Installable Django app: Postgres cache for the DataForSEO API, daily refresh and monthly spend cap."
 readme = "README.md"
 requires-python = ">=3.11"
@@ -18,7 +18,7 @@ test = ["pytest>=8", "pytest-django>=4.8", "django-ninja>=1.0"]
 include = ["dataforseo_cache*"]
 
 [tool.setuptools.package-data]
-dataforseo_cache = ["docs/*.md"]
+dataforseo_cache = ["docs/*.md", "templates/admin/dataforseo_cache/watchedrequest/*.html"]
 
 [tool.pytest.ini_options]
 DJANGO_SETTINGS_MODULE = "tests.settings"
