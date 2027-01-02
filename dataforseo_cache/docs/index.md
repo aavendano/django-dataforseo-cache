@@ -28,8 +28,13 @@ proyecto Django: cada instalación tiene su base, su credencial y su tope.
   por tarea frente a 0,002 en Live) y se recogen en la corrida siguiente.
 - **Tope mensual** (`MonthlySpend`): nada se paga cuando el gasto del mes llega
   a `DATAFORSEO_MONTHLY_CAP_USD`.
-- **Comando** `python manage.py sync_dataforseo [--dry-run]`: renueva solo las
-  vigiladas vencidas, recoge las tareas en cola y se detiene en el tope.
+- **Sincronización diaria**, desde el admin:
+  - Con Celery y django-celery-beat, la app crea al migrar la tarea periódica
+    **DataForSEO: sincronización diaria** (todos los días a las 3:00, hora de
+    `TIME_ZONE`). En **Periodic tasks** se cambia la hora, se pausa o se ejecuta.
+  - La acción **Sincronizar ahora** de la Configuración la corre al momento, sin Celery.
+  - La Configuración muestra la fecha y el resultado de la última sincronización.
+  - Sin Celery: `python manage.py sync_dataforseo [--dry-run]` desde cron.
 - **API opcional** (`dataforseo_cache.api.router`, django-ninja) para agentes:
   `POST /request`, `GET /cache`, `GET /cache/{id}`, `GET /budget`.
   `dataforseo_cache.capabilities` describe esas operaciones para catálogos de
@@ -57,7 +62,7 @@ proyecto Django: cada instalación tiene su base, su credencial y su tope.
 
 4. Opcional, para agentes: monta el router en tu `NinjaAPI`
    (`api.add_router("/dataforseo/", router)`); usa la autenticación del anfitrión.
-5. Programa `python manage.py sync_dataforseo` una vez al día.
+5. Con Celery beat no hace falta programar nada más; sin Celery, programa `python manage.py sync_dataforseo` una vez al día.
 
 Rutas permitidas por la API: Labs, Keywords Data, SERP, AI Optimization,
 Instant Pages, Lighthouse y `appendix/user_data`. Backlinks queda fuera

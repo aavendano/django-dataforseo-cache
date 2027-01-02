@@ -100,6 +100,8 @@ class DataForSEOConfig(models.Model):
         "sincronización diaria activa", default=True,
         help_text="Si está apagada, sync_dataforseo no consulta nada.",
     )
+    last_sync_at = models.DateTimeField("última sincronización", null=True, blank=True)
+    last_sync_summary = models.TextField("resultado de la última sincronización", blank=True)
     updated_at = models.DateTimeField("actualizado", auto_now=True)
 
     class Meta:
