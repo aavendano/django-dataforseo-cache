@@ -197,7 +197,7 @@ class RunSyncTests(TestCase):
 
         DataForSEOConfig.objects.create()
         WatchedRequest.objects.create(name="ranked", path=PATH, params=PARAMS)
-        text = services.run_sync(caller=FakeCaller(ok()))
+        text = services.run_sync(caller=FakeCaller(ok()), credential="u:p")
         self.assertIn("renovada\tranked", text)
         config = DataForSEOConfig.objects.get()
         self.assertIsNotNone(config.last_sync_at)
