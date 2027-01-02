@@ -1,5 +1,5 @@
 from django import forms
-from django.contrib import admin
+from django.contrib import admin, messages
 
 from .models import CachedResponse, DataForSEOConfig, MonthlySpend, TtlRule, WatchedRequest
 
@@ -33,8 +33,23 @@ class DataForSEOConfigForm(forms.ModelForm):
 class DataForSEOConfigAdmin(admin.ModelAdmin):
     form = DataForSEOConfigForm
     list_display = ("__str__", "login", "has_password", "monthly_cap_usd", "sync_enabled", "updated_at")
-    readonly_fields = ("updated_at",)
-    fields = ("login", "password", "clear_password", "monthly_cap_usd", "allowed_prefixes", "sync_enabled", "updated_at")
+    readonly_fields = ("last_sync_at", "last_sync_summary", "updated_at")
+    fields = (
+        "login", "password", "clear_password", "monthly_cap_usd", "allowed_prefixes", "sync_enabled",
+        "last_sync_at", "last_sync_summary", "updated_at",
+    )
+    actions = ["sync_now"]
+
+    @admin.action(description="Sincronizar ahora")
+    def sync_now(self, request, queryset):
+        from . import client, services
+
+        try:
+            summary = services.run_sync()
+        except client.DataForSEOError as exc:
+            self.message_user(request, f"No se pudo sincronizar: {exc}", messages.ERROR)
+            return
+        self.message_user(request, summary.replace("\t", " "), messages.SUCCESS)
 
     @admin.display(boolean=True, description="contraseña guardada")
     def has_password(self, obj):

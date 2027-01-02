@@ -21,24 +21,17 @@ class Command(BaseCommand):
         )
 
     def handle(self, *args, **options):
-        dry_run = options["dry_run"]
         if not conf.sync_enabled():
             self.stdout.write("La sincronización está apagada en la configuración del admin.")
             return
-        credential = None if dry_run else self._credential()
-        summary = services.sync_all(credential, dry_run=dry_run)
-        for name, outcome in summary.items():
-            self.stdout.write(f"{outcome}\t{name}")
-        spend = services.spend_for()
-        self.stdout.write(
-            f"Gasto {spend.month:%Y-%m}: {spend.spent_usd:.4f} de {services.monthly_cap():.2f} USD, "
-            f"{spend.calls} llamadas, {spend.cache_hits} lecturas de caché."
-        )
-        if "error" in summary.values():
-            raise CommandError("Alguna petición vigilada falló; mira last_error en el admin.")
-
-    def _credential(self):
+        if options["dry_run"]:
+            for name, outcome in services.sync_all(None, dry_run=True).items():
+                self.stdout.write(f"{outcome}\t{name}")
+            return
         try:
-            return conf.credential()
+            text = services.run_sync()
         except client.DataForSEOError as exc:
             raise CommandError(str(exc)) from None
+        self.stdout.write(text)
+        if "error\t" in text:
+            raise CommandError("Alguna petición vigilada falló; mira last_error en el admin.")

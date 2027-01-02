@@ -189,3 +189,38 @@ class AdminConfigTests(TestCase):
         DataForSEOConfig.objects.create(sync_enabled=False)
         WatchedRequest.objects.create(name="ranked", path=PATH, params=PARAMS)
         self.assertEqual(services.sync_all("u:p", caller=FakeCaller()), {})
+
+
+class RunSyncTests(TestCase):
+    def test_resumen_queda_en_la_configuracion(self):
+        from dataforseo_cache.models import DataForSEOConfig
+
+        DataForSEOConfig.objects.create()
+        WatchedRequest.objects.create(name="ranked", path=PATH, params=PARAMS)
+        text = services.run_sync(caller=FakeCaller(ok()))
+        self.assertIn("renovada\tranked", text)
+        config = DataForSEOConfig.objects.get()
+        self.assertIsNotNone(config.last_sync_at)
+        self.assertIn("Gasto", config.last_sync_summary)
+
+    def test_sin_django_celery_beat_no_crea_tarea(self):
+        from dataforseo_cache.schedule import ensure_periodic_task
+
+        self.assertFalse(ensure_periodic_task())
+
+    def test_accion_del_admin(self):
+        from django.contrib.admin.sites import AdminSite
+        from django.contrib.messages.storage.fallback import FallbackStorage
+        from django.test import RequestFactory
+
+        from dataforseo_cache.admin import DataForSEOConfigAdmin
+        from dataforseo_cache.models import DataForSEOConfig
+
+        DataForSEOConfig.objects.create()
+        request = RequestFactory().post("/")
+        request.session = {}
+        request._messages = FallbackStorage(request)
+        admin = DataForSEOConfigAdmin(DataForSEOConfig, AdminSite())
+        admin.sync_now(request, DataForSEOConfig.objects.all())
+        texts = [str(m) for m in request._messages]
+        self.assertTrue(any("Sin peticiones vigiladas" in t for t in texts), texts)

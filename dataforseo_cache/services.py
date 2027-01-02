@@ -182,3 +182,27 @@ def sync_all(credential=conf.credential, now=None, caller=None, dry_run=False) -
                 outcome = "error"
         summary[watched.name] = outcome
     return summary
+
+
+def run_sync(now=None, caller=None) -> str:
+    """La sincronización diaria completa, con su resumen guardado en la configuración.
+
+    La usan el comando ``sync_dataforseo``, la tarea de Celery y la acción del admin.
+    """
+    from .models import DataForSEOConfig
+
+    now = now or timezone.now()
+    config = DataForSEOConfig.current()
+    if config is not None and not config.sync_enabled:
+        return "La sincronización está apagada en la configuración."
+    summary = sync_all(now=now, caller=caller)
+    spend = spend_for(now)
+    lines = [f"{outcome}\t{name}" for name, outcome in summary.items()] or ["Sin peticiones vigiladas."]
+    lines.append(
+        f"Gasto {spend.month:%Y-%m}: {spend.spent_usd:.4f} de {monthly_cap():.2f} USD, "
+        f"{spend.calls} llamadas, {spend.cache_hits} lecturas de caché."
+    )
+    text = "\n".join(lines)
+    if config is not None:
+        DataForSEOConfig.objects.filter(pk=config.pk).update(last_sync_at=now, last_sync_summary=text)
+    return text
